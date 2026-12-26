@@ -251,17 +251,6 @@ struct CameraDetailView: View {
                                     Label(store.text("Grabar clip"), systemImage: "record.circle")
                                 }
                                 .disabled(store.isBusy || store.liveSession != nil || store.isStartingLive)
-                                Spacer()
-                                Button {
-                                    Task {
-                                        if store.liveSession != nil || store.isStartingLive { await store.stopLive() }
-                                        else { await store.startLive(camera) }
-                                    }
-                                } label: {
-                                    Label(store.text(store.liveSession != nil || store.isStartingLive ? "Detener directo" : "Iniciar directo"), systemImage: "video")
-                                }
-                                .disabled(store.isBusy && !store.isStartingLive)
-                                .help(store.text("El directo utiliza sesiones breves. Puedes iniciarlo de nuevo cuando termine."))
                             }
                             .controlSize(.large)
 
