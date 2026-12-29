@@ -4,7 +4,7 @@ A native macOS app for accessing your Blink cameras from your Mac. The interface
 
 ## Install from a disk image
 
-[Download Blinky 0.4.0 for Apple Silicon](https://github.com/ivanmolera/blinky/releases/download/v0.4.0-local/Blinky-0.4.0-arm64-local.dmg). The DMG requires macOS 14 or later and includes Python, `blinkpy`, and FFmpeg.
+[Download Blinky 0.4.2 for Apple Silicon](https://github.com/ivanmolera/blinky/releases/download/v0.4.2-local/Blinky-0.4.2-arm64-local.dmg). The DMG requires macOS 14 or later and includes Python, `blinkpy`, and FFmpeg.
 
 Open the DMG in Finder, drag Blinky to **Applications**, then open Blinky and sign in. Connecting to Blink requires internet access.
 
