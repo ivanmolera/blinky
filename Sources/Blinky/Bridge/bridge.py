@@ -584,6 +584,13 @@ class BlinkBridge:
         await self._metadata(force=refresh_recordings, budget=EXPLICIT_RECORDING_FETCH_SECONDS if refresh_recordings else None)
         systems = [{"id": str(sync.network_id), "name": sync.name, "armed": known_bool(sync.arm)}
                    for sync in self._blink.sync.values()]
+        # Standard camera config may omit the battery signal present in the cached homescreen.
+        homescreen = getattr(self._blink, "homescreen", {}) or {}
+        battery_levels = {
+            (str(device.get("network_id")), str(device.get("id"))): finite_number(device["signals"].get("battery"))
+            for device in homescreen.get("cameras") or []
+            if isinstance(device, dict) and isinstance(device.get("signals"), dict)
+        }
         cameras = []
         for identifier, camera, sync in self._cameras():
             image = camera.image_from_cache
@@ -593,11 +600,17 @@ class BlinkBridge:
             if status not in {"online", "offline"}:
                 status = "unknown"
             battery = camera.battery
+            battery_level = finite_number(getattr(camera, "battery_level", None))
+            if camera.camera_type not in {"mini", "doorbell"}:
+                homescreen_level = battery_levels.get((str(sync.network_id), str(camera.camera_id)))
+                if homescreen_level in (1, 2, 3):
+                    battery_level = homescreen_level
             wifi = finite_number(camera.wifi_strength)
             cameras.append({
                 "id": identifier, "systemID": str(sync.network_id), "name": camera.name,
                 "model": str(camera.product_type or camera.camera_type or "Blink"),
                 "status": status, "battery": str(battery) if battery is not None else None,
+                "batteryLevel": int(battery_level) if battery_level in (1, 2, 3) else None,
                 "wifiStrength": int(wifi) if wifi is not None else None,
                 "temperatureCelsius": finite_number(camera.temperature_c),
                 "motionEnabled": known_bool(camera.motion_enabled),

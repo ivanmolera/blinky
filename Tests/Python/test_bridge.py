@@ -209,6 +209,24 @@ class BridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.bridge.recording_api.request_videos.await_count, 1)
         self.assertEqual(self.bridge._blink.refresh.await_count, 0)
 
+    async def test_snapshot_matches_battery_signals_to_their_cameras(self):
+        await self.login()
+        camera_a, sync_a = camera_fixture(network_id="1")
+        camera_b, sync_b = camera_fixture(network_id="2")
+        camera_a.battery_level = 3
+        camera_b.battery_level = 1
+        self.bridge._blink.sync = {"A": sync_a, "B": sync_b}
+        self.bridge._blink.homescreen = {"cameras": [
+            {"network_id": 1, "id": 11, "signals": {"battery": 2}},
+            {"network_id": 2, "id": 11, "signals": {"battery": True}},
+        ]}
+
+        result = (await self.request("snapshot"))["result"]
+        cameras = {camera["id"]: camera for camera in result["cameras"]}
+        self.assertEqual(cameras["1:default:11"]["battery"], "ok")
+        self.assertEqual(cameras["1:default:11"]["batteryLevel"], 2)
+        self.assertEqual(cameras["2:default:11"]["batteryLevel"], 1)
+
     async def test_duplicate_camera_names_in_different_networks_are_retained(self):
         await self.login()
         _, sync_a = camera_fixture(network_id="1")

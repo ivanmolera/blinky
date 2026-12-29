@@ -15,8 +15,31 @@ final class BlinkyCoreTests: XCTestCase {
         let snapshot = try BridgeWire.response(Data(json.utf8), id: "1", as: BlinkySnapshot.self)
         XCTAssertNil(snapshot.systems[0].armed)
         XCTAssertNil(snapshot.cameras[0].motionEnabled)
+        XCTAssertNil(snapshot.cameras[0].batteryStatus)
         XCTAssertNotNil(snapshot.cameras[0].updatedAt)
         XCTAssertEqual(snapshot.clips.count, 1)
+    }
+
+    func testBatteryStatusUsesTheReportedLevelAndPrioritizesReplacementWarnings() throws {
+        let data = Data(#"{"id":"c","systemID":"s","name":"Entrada","model":"Outdoor","status":"online","battery":"ok","batteryLevel":2}"#.utf8)
+        var camera = try JSONDecoder().decode(BlinkCamera.self, from: data)
+        XCTAssertEqual(camera.batteryStatus, .medium)
+
+        camera.batteryLevel = 3
+        XCTAssertEqual(camera.batteryStatus, .good)
+        camera.battery = " LOW "
+        XCTAssertEqual(camera.batteryStatus, .low)
+
+        camera.battery = nil
+        camera.batteryLevel = 1
+        XCTAssertEqual(camera.batteryStatus, .low)
+        camera.batteryLevel = nil
+        XCTAssertNil(camera.batteryStatus)
+
+        camera.battery = "ok"
+        XCTAssertEqual(camera.batteryStatus, .good)
+        camera.battery = "unknown"
+        XCTAssertEqual(camera.batteryStatus, .unknown)
     }
 
     func testResponseRejectsOtherRequestsAndSurfacesRemoteFailure() throws {

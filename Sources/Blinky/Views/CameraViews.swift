@@ -12,13 +12,34 @@ private func cameraStatusTitle(_ status: String, language: AppLanguage) -> Strin
     }
 }
 
-private func batteryTitle(_ battery: String, language: AppLanguage) -> String {
-    func text(_ key: String) -> String { AppStrings.text(key, language: language) }
-    switch battery.lowercased() {
-    case "ok", "good": return text("Correcta")
-    case "low": return text("Baja")
-    case "unknown": return text("Desconocida")
-    default: return battery
+private extension BlinkBatteryStatus {
+    var symbol: String {
+        switch self {
+        case .good: return "battery.100percent"
+        case .medium: return "battery.50percent"
+        case .low: return "battery.0percent"
+        case .unknown: return "questionmark.circle"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .good: return Color(nsColor: .systemGreen)
+        case .medium: return Color(nsColor: .systemYellow)
+        case .low: return Color(nsColor: .systemRed)
+        case .unknown: return .secondary
+        }
+    }
+
+    func title(language: AppLanguage) -> String {
+        let key: String
+        switch self {
+        case .good: key = "Correcta"
+        case .medium: key = "Media"
+        case .low: key = "Baja"
+        case .unknown: key = "Desconocida"
+        }
+        return AppStrings.text(key, language: language)
     }
 }
 
@@ -72,6 +93,8 @@ struct CameraCard: View {
     private func text(_ key: String) -> String { AppStrings.text(key, language: language) }
 
     var body: some View {
+        let battery = camera.batteryStatus
+        let batteryDescription = battery.map { String(format: text("Batería: %@"), $0.title(language: language)) } ?? ""
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
                 CameraImage(camera: camera, isDemo: isDemo, language: language)
@@ -117,10 +140,11 @@ struct CameraCard: View {
                               systemImage: camera.motionEnabled == nil ? "questionmark.circle" : (camera.motionEnabled == true ? "figure.walk.motion" : "pause.circle"))
                             .lineLimit(1)
                         Spacer(minLength: 0)
-                        if let battery = camera.battery {
-                            Image(systemName: batterySymbol(battery))
-                                .help(String(format: text("Batería: %@"), batteryTitle(battery, language: language)))
-                                .accessibilityLabel(String(format: text("Batería: %@"), batteryTitle(battery, language: language)))
+                        if let battery {
+                            Image(systemName: battery.symbol)
+                                .symbolRenderingMode(.monochrome)
+                                .foregroundStyle(battery.tint)
+                                .help(batteryDescription)
                         }
                     }
                     .font(.caption)
@@ -135,14 +159,7 @@ struct CameraCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(String(format: text("Abrir cámara %@"), camera.name))
-    }
-
-    private func batterySymbol(_ battery: String) -> String {
-        switch battery.lowercased() {
-        case "low", "baja", "bajo": return "battery.25percent"
-        case "ok", "good": return "battery.100percent"
-        default: return "questionmark.circle"
-        }
+        .accessibilityValue(batteryDescription)
     }
 }
 
@@ -193,8 +210,9 @@ struct CameraDetailView: View {
                         VStack(alignment: .leading, spacing: 20) {
                             HStack(spacing: 16) {
                                 detailMetric(store.text("Estado"), value: cameraStatusTitle(camera.status, language: store.language), symbol: "video")
-                                if let battery = camera.battery {
-                                    detailMetric(store.text("Batería"), value: batteryTitle(battery, language: store.language), symbol: "battery.100percent")
+                                if let battery = camera.batteryStatus {
+                                    detailMetric(store.text("Batería"), value: battery.title(language: store.language),
+                                                 symbol: battery.symbol, symbolColor: battery.tint)
                                 }
                                 if let wifi = camera.wifiStrength {
                                     detailMetric(store.text("Wi-Fi"), value: String(wifi), symbol: "wifi")
@@ -283,9 +301,11 @@ struct CameraDetailView: View {
         .frame(width: 660, height: sheetHeight)
     }
 
-    private func detailMetric(_ title: String, value: String, symbol: String) -> some View {
+    private func detailMetric(_ title: String, value: String, symbol: String, symbolColor: Color = .secondary) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(.secondary)
+            Image(systemName: symbol)
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(symbolColor)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.caption).foregroundStyle(.secondary)
                 Text(value).font(.subheadline.weight(.medium))
